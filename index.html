@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>いかさまーじゃん（ikasama-jong）</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>いかさまーじゃん <span class="sub">ikasama-jong</span></h1>
+    <p class="step-tag">完成版（STEP1〜6）</p>
+  </header>
+
+  <!-- 広告枠（上部バナー）。ads.js が AdSense 設定済みなら実広告に差し替える -->
+  <div id="ad-slot-top" class="ad-slot ad-top" aria-hidden="true"><span class="ad-ph">広告スペース（728×90）</span></div>
+
+  <main class="table">
+    <div class="felt">
+      <!-- 対面（CPU2） -->
+      <section class="seat seat-top">
+        <div class="nameplate" id="np-top"><span class="wind" id="wind-top">西</span><span class="oya" id="oya-top"></span> CPU2 <span class="pt" id="pt-top">25000</span></div>
+        <div id="hand-top" class="hand hand-h"></div>
+        <div id="meld-top" class="melds"></div>
+      </section>
+
+      <div class="middle">
+        <!-- 上家（CPU3） -->
+        <section class="seat seat-left">
+          <div class="nameplate" id="np-left"><span class="wind" id="wind-left">北</span><span class="oya" id="oya-left"></span> CPU3 <span class="pt" id="pt-left">25000</span></div>
+          <div id="hand-left" class="hand hand-v"></div>
+          <div id="meld-left" class="melds"></div>
+        </section>
+
+        <!-- 中央：河（十字）＋場の展望 -->
+        <section class="center">
+          <div class="river">
+            <div id="discard-top" class="discard d-top"></div>
+            <div id="discard-left" class="discard d-left"></div>
+            <div class="river-center">
+              <div class="round-name" id="round-name">東1局</div>
+              <div class="round-sub">場風 <b>東</b>　本場 <span id="honba">0</span></div>
+              <div class="wall-info">山 <span id="wall-count">0</span></div>
+              <div class="dora">
+                <span class="dora-label">ドラ表示</span>
+                <div id="dora-tiles" class="dora-tiles"></div>
+              </div>
+            </div>
+            <div id="discard-right" class="discard d-right"></div>
+            <div id="discard-bottom" class="discard d-bottom"></div>
+          </div>
+        </section>
+
+        <!-- 下家（CPU1） -->
+        <section class="seat seat-right">
+          <div class="nameplate" id="np-right"><span class="wind" id="wind-right">南</span><span class="oya" id="oya-right"></span> CPU1 <span class="pt" id="pt-right">25000</span></div>
+          <div id="hand-right" class="hand hand-v"></div>
+          <div id="meld-right" class="melds"></div>
+        </section>
+      </div>
+
+      <!-- あなた -->
+      <section class="seat seat-bottom">
+        <div class="nameplate you" id="np-bottom"><span class="wind" id="wind-bottom">東</span><span class="oya" id="oya-bottom"></span> あなた <span class="pt" id="pt-bottom">25000</span></div>
+        <div class="player-row">
+          <div id="player-hand" class="player-hand"></div>
+          <div id="meld-bottom" class="melds melds-self"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="call-bar" class="call-bar" style="display:none"></div>
+
+  <div id="result-overlay" class="result-overlay" style="display:none">
+    <div class="result-panel">
+      <div id="result-title" class="result-title">アガリ</div>
+      <div id="result-hand" class="result-hand"></div>
+      <div id="result-yaku" class="result-yaku"></div>
+      <div id="result-score" class="result-score"></div>
+      <button id="result-next">次へ</button>
+    </div>
+  </div>
+
+  <div class="cheat-controls">
+    <div class="meter-wrap" title="イカサマゲージ">
+      <span class="meter-label">イカサマ</span>
+      <div class="meter-track"><div id="meter-fill" class="meter-fill"></div></div>
+      <span id="meter-val" class="meter-val">40</span>
+    </div>
+    <span id="heat-val" class="heat-val">警戒度 0%</span>
+    <button id="btn-cheat" class="btn-cheat">イカサマ💀</button>
+  </div>
+
+  <footer class="controls">
+    <span id="turn-label" class="turn-label">あなたの番</span>
+    <button id="btn-next" style="display:none">次の局へ</button>
+    <button id="btn-new">最初から</button>
+  </footer>
+
+  <div id="cheat-menu" class="cheat-menu" style="display:none">
+    <div class="cheat-panel">
+      <div class="cheat-head">イカサマ技 <span id="cheat-meter-info"></span><button id="cheat-close">×</button></div>
+      <div id="cheat-list" class="cheat-list"></div>
+    </div>
+  </div>
+
+  <div id="cheat-flash" class="cheat-flash" style="display:none"><span id="cheat-flash-text"></span></div>
+
+  <div id="tile-picker" class="tile-picker" style="display:none">
+    <div class="picker-panel">
+      <div class="picker-head"><span id="picker-title">牌を選ぶ</span><button id="picker-cancel">×</button></div>
+      <div id="picker-grid" class="picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- 広告枠（下部バナー）。ads.js が AdSense 設定済みなら実広告に差し替える -->
+  <div id="ad-slot-bottom" class="ad-slot ad-bottom" aria-hidden="true"><span class="ad-ph">広告スペース（728×90）</span></div>
+
+  <p class="site-footer">
+    <a href="privacy.html">プライバシーポリシー</a> ・
+    <span class="disclaimer">本作はゲーム内演出としての「イカサマ」を扱う娯楽作品です。実在の賭博とは関係ありません。</span>
+  </p>
+
+  <script src="score.js"></script>
+  <script src="game.js"></script>
+  <script src="cheat.js"></script>
+  <script src="ads.js"></script>
+</body>
+</html>

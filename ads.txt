@@ -1,0 +1,3 @@
+# AdSense の審査通過後、下記の pub-XXXX をあなたのパブリッシャーIDに書き換えてください。
+# （ca- は付けず、pub- から記入します）
+google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
