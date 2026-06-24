@@ -22,11 +22,21 @@
 <body>
   <header class="app-header">
     <h1>いかさまーじゃん <span class="sub">ikasama-jong</span></h1>
-    <p class="step-tag">完成版（STEP1〜6）</p>
   </header>
 
   <!-- 広告枠（上部バナー）。ads.js が AdSense 設定済みなら実広告に差し替える -->
   <div id="ad-slot-top" class="ad-slot ad-top" aria-hidden="true"><span class="ad-ph">広告スペース（728×90）</span></div>
+
+  <div id="title-screen" class="title-screen" style="display:none">
+    <div class="title-panel">
+      <h2 class="title-logo">いかさまーじゃん</h2>
+      <p class="title-sub">イカサマできる麻雀 — モードを選んでね</p>
+      <div class="title-buttons">
+        <button id="btn-title-tonpuu">東風戦<small>東1〜東4局・短め</small></button>
+        <button id="btn-title-hanchan">半荘戦<small>東1〜南4局・本格</small></button>
+      </div>
+    </div>
+  </div>
 
   <main class="table">
     <div class="felt">
@@ -35,6 +45,7 @@
         <div class="nameplate" id="np-top"><span class="wind" id="wind-top">西</span><span class="oya" id="oya-top"></span> CPU2 <span class="pt" id="pt-top">25000</span></div>
         <div id="hand-top" class="hand hand-h"></div>
         <div id="meld-top" class="melds"></div>
+        <div id="rstick-top" class="riichi-stick"></div>
       </section>
 
       <div class="middle">
@@ -43,6 +54,7 @@
           <div class="nameplate" id="np-left"><span class="wind" id="wind-left">北</span><span class="oya" id="oya-left"></span> CPU3 <span class="pt" id="pt-left">25000</span></div>
           <div id="hand-left" class="hand hand-v"></div>
           <div id="meld-left" class="melds"></div>
+          <div id="rstick-left" class="riichi-stick vertical"></div>
         </section>
 
         <!-- 中央：河（十字）＋場の展望 -->
@@ -52,7 +64,7 @@
             <div id="discard-left" class="discard d-left"></div>
             <div class="river-center">
               <div class="round-name" id="round-name">東1局</div>
-              <div class="round-sub">場風 <b>東</b>　本場 <span id="honba">0</span></div>
+              <div class="round-sub">場風 <b id="bafu">東</b>　本場 <span id="honba">0</span></div>
               <div class="wall-info">山 <span id="wall-count">0</span></div>
               <div class="dora">
                 <span class="dora-label">ドラ表示</span>
@@ -69,12 +81,14 @@
           <div class="nameplate" id="np-right"><span class="wind" id="wind-right">南</span><span class="oya" id="oya-right"></span> CPU1 <span class="pt" id="pt-right">25000</span></div>
           <div id="hand-right" class="hand hand-v"></div>
           <div id="meld-right" class="melds"></div>
+          <div id="rstick-right" class="riichi-stick vertical"></div>
         </section>
       </div>
 
       <!-- あなた -->
       <section class="seat seat-bottom">
         <div class="nameplate you" id="np-bottom"><span class="wind" id="wind-bottom">東</span><span class="oya" id="oya-bottom"></span> あなた <span class="pt" id="pt-bottom">25000</span></div>
+        <div id="rstick-bottom" class="riichi-stick"></div>
         <div class="player-row">
           <div id="player-hand" class="player-hand"></div>
           <div id="meld-bottom" class="melds melds-self"></div>
@@ -83,12 +97,20 @@
     </div>
   </main>
 
+  <div id="tenpai-info" class="tenpai-info">
+    <span class="tenpai-label" id="tenpai-label">聴牌</span>
+    <span class="wait-tiles" id="wait-tiles"></span>
+  </div>
+
+  <div id="riichi-flash" class="riichi-flash" style="display:none"><div class="riichi-band"><span>リーチ！</span></div></div>
+
   <div id="call-bar" class="call-bar" style="display:none"></div>
 
   <div id="result-overlay" class="result-overlay" style="display:none">
     <div class="result-panel">
       <div id="result-title" class="result-title">アガリ</div>
       <div id="result-hand" class="result-hand"></div>
+      <div id="result-dora" class="result-dora"></div>
       <div id="result-yaku" class="result-yaku"></div>
       <div id="result-score" class="result-score"></div>
       <button id="result-next">次へ</button>
@@ -107,6 +129,7 @@
 
   <footer class="controls">
     <span id="turn-label" class="turn-label">あなたの番</span>
+    <button id="btn-naki">鳴き: ON</button>
     <button id="btn-next" style="display:none">次の局へ</button>
     <button id="btn-new">最初から</button>
   </footer>

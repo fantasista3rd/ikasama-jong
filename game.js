@@ -122,21 +122,34 @@ const SEAT_IDS = ["bottom", "right", "top", "left"];
 let state = null;
 
 const WIND_CHARS = ["東", "南", "西", "北"];
-const TOTAL_KYOKU = 4; // 東風戦：東1〜東4局
 
-// ゲーム全体の開始（最初から）
-function newGame() {
+// タイトル画面に戻る（モード選択へ）
+function showTitle() {
+  const t = document.getElementById("title-screen");
+  if (t) t.style.display = "flex";
+}
+
+// ゲーム開始（type: 'tonpuu'=東風戦 / 'hanchan'=半荘戦）
+function startGame(type) {
   state = {
     scores: [25000, 25000, 25000, 25000],
-    round: 1,        // 1=東1局 … 4=東4局
+    round: 1,
     honba: 0,
-    dealer: 0,       // 親の席
-    riichiSticks: 0, // 供託リーチ棒
-    meter: 40,       // イカサマゲージ
-    heat: 0,         // バレ係数（連発で上昇）
+    dealer: 0,
+    riichiSticks: 0,
+    meter: 40,
+    heat: 0,
+    gameType: type,
+    totalKyoku: type === "hanchan" ? 8 : 4, // 東風=4局 / 半荘=8局（東4＋南4）
+    nakiOn: true, // 鳴き確認（ポン/チー/カン）を出すか
   };
+  const t = document.getElementById("title-screen");
+  if (t) t.style.display = "none";
   beginKyoku();
 }
+
+// 場風（東場=1 / 南場=2）
+function roundWindRank() { return state.round <= 4 ? 1 : 2; }
 
 // 1局のセットアップ
 function beginKyoku() {
@@ -190,7 +203,7 @@ function evalWin(seat, winTile, isTsumo, extra) {
   const melds = state.melds[seat].map((m) => ({ type: m.type, tiles: m.tiles }));
   return window.IJScore.evaluateHand({
     concealed, melds, winTile, isTsumo,
-    seatWind: seatWindRank(seat), roundWind: 1, isDealer: isDealerSeat(seat),
+    seatWind: seatWindRank(seat), roundWind: roundWindRank(), isDealer: isDealerSeat(seat),
     riichi: state.riichi[seat], ippatsu: state.ippatsu[seat],
     doraInd: state.doraIndicators, uraInd: state.uraIndicators,
     haitei: extra.haitei || false, houtei: extra.houtei || false,
@@ -232,7 +245,11 @@ function slotWrap(el, seat, size) {
 
 function render() {
   document.getElementById("wall-count").textContent = state.wall.length;
-  document.getElementById("round-name").textContent = "東" + state.round + "局";
+  const nakiBtn = document.getElementById("btn-naki");
+  if (nakiBtn) nakiBtn.textContent = "鳴き: " + (state.nakiOn ? "ON" : "OFF");
+  const bafu = roundWindRank() === 1 ? "東" : "南";
+  document.getElementById("round-name").textContent = bafu + (((state.round - 1) % 4) + 1) + "局";
+  const bafuEl = document.getElementById("bafu"); if (bafuEl) bafuEl.textContent = bafu;
   document.getElementById("honba").textContent = state.honba;
 
   // 手番・状況ラベル
@@ -255,6 +272,8 @@ function render() {
     np.classList.toggle("turn", state.phase === "play" && s === state.turn);
     np.classList.toggle("riichi-on", !!(state.riichi && state.riichi[s]));
     np.classList.toggle("winner", state.phase === "win" && state.winResult && s === state.winResult.winner);
+    const stick = document.getElementById("rstick-" + seat);
+    if (stick) stick.classList.toggle("show", !!(state.riichi && state.riichi[s]));
   });
 
   // ドラ表示牌
@@ -265,18 +284,25 @@ function render() {
   for (let k = state.doraIndicators.length; k < 5; k++)
     doraBox.appendChild(makeTileEl(dummy, { size: "small", faceDown: true }));
 
-  // 自分の手牌（横一列）＋ツモ牌
+  // 自分の手牌（横一列）＋ツモ牌。ツモ牌の有無で左の牌がズレないよう、無いときは透明スペーサーを置く
   const ph = document.getElementById("player-hand");
   ph.innerHTML = "";
+  const dimSet = state.dimExcept ? new Set(state.dimExcept) : null;
   state.hands[0].forEach((t, idx) => {
     const el = makeTileEl(t);
+    if (dimSet && !dimSet.has(window.IJScore.tIdx(t))) el.classList.add("dimmed");
     el.addEventListener("click", () => onPlayerDiscard(idx, false));
     ph.appendChild(el);
   });
   if (state.drawn) {
     const el = makeTileEl(state.drawn, { tsumo: true });
+    if (dimSet && !dimSet.has(window.IJScore.tIdx(state.drawn))) el.classList.add("dimmed");
     el.addEventListener("click", () => onPlayerDiscard(null, true));
     ph.appendChild(el);
+  } else {
+    const sp = makeTileEl(dummy, { tsumo: true }); // 場所取りの透明スペーサー
+    sp.classList.add("tsumo-spacer");
+    ph.appendChild(sp);
   }
 
   // 相手の手牌（透視ONなら表向き）
@@ -294,23 +320,57 @@ function render() {
     });
   });
 
-  // 河（捨て牌）：席に合わせて回転（最新の打牌を強調）
-  SEAT_IDS.forEach((seat, s) => {
-    const pile = document.getElementById("discard-" + seat);
-    pile.innerHTML = "";
-    const lastIdx = state.discards[s].length - 1;
-    state.discards[s].forEach((t, i) => {
-      const tile = makeTileEl(t, { size: "small" });
-      const sl = slotWrap(tile, seat, "small");
-      if (s === state.lastDiscardSeat && i === lastIdx) sl.classList.add("fresh");
-      pile.appendChild(sl);
-    });
-  });
+  // 河（捨て牌）は差分のみ更新（毎回作り直さない）
+  renderDiscards();
 
   if (typeof updateCheatUI === "function") updateCheatUI();
 
   // 鳴き（副露）：各家の向きに回転して表示
   SEAT_IDS.forEach((seat, s) => renderMelds(seat, s));
+
+  updateTenpaiInfo();
+}
+
+// 自分が聴牌（またはリーチ）なら待ち牌を表示
+function updateTenpaiInfo() {
+  const box = document.getElementById("tenpai-info");
+  if (!box) return;
+  if (!state || state.phase === "win" || state.phase === "end") { box.classList.remove("show"); return; }
+  const melds = state.melds[0].map((m) => ({ type: m.type, tiles: m.tiles }));
+  const waits = window.IJScore.waitTiles(state.hands[0], melds);
+  if (!waits.length) { box.classList.remove("show"); return; }
+  document.getElementById("tenpai-label").textContent = (state.riichi[0] ? "リーチ" : "聴牌") + " 待ち";
+  const wb = document.getElementById("wait-tiles");
+  wb.innerHTML = "";
+  waits.sort((a, b) => a - b).forEach((i) => wb.appendChild(makeTileEl(window.IJScore.idxToTile(i), { size: "small" })));
+  box.classList.add("show");
+}
+
+// リーチ演出
+function riichiFlashShow() {
+  const f = document.getElementById("riichi-flash");
+  if (!f) return;
+  f.style.display = "flex";
+  const band = f.querySelector(".riichi-band");
+  band.style.animation = "none"; void band.offsetWidth; band.style.animation = "";
+  setTimeout(() => { f.style.display = "none"; }, 1100);
+}
+
+// 河（捨て牌）の差分更新：既存の牌は作り直さず、増えたぶんだけ追加する
+function renderDiscards() {
+  SEAT_IDS.forEach((seat, s) => {
+    const pile = document.getElementById("discard-" + seat);
+    const tiles = state.discards[s];
+    // 取り上げ等で減った／配り直し時はその河だけ作り直す
+    if (pile.children.length > tiles.length) pile.innerHTML = "";
+    // 不足分だけ追加（新しく置いた牌だけアニメする）
+    for (let i = pile.children.length; i < tiles.length; i++) {
+      pile.appendChild(slotWrap(makeTileEl(tiles[i], { size: "small" }), seat, "small"));
+    }
+    // 最新の打牌の強調を付け替え
+    const last = tiles.length - 1;
+    [...pile.children].forEach((c, i) => c.classList.toggle("fresh", s === state.lastDiscardSeat && i === last));
+  });
 }
 
 // 席の基本回転角（その家の向き）
@@ -481,8 +541,8 @@ function afterDiscard(from, tile) {
     later(700, () => applyWin(win.seat, win.result, from, tile, false));
     return;
   }
-  // 人間（席0）が鳴けるか
-  if (from !== 0) {
+  // 人間（席0）が鳴けるか（鳴きOFFのときは確認を出さずスキップ）
+  if (from !== 0 && state.nakiOn) {
     const opts = humanCallOptions(from, tile);
     if (opts.length) { showCallBar(opts, from, tile); return; }
   }
@@ -563,11 +623,11 @@ function humanCallOptions(from, t) {
   return opts;
 }
 
-// 役牌か（三元牌＝白發中、場風＝東、自風）
+// 役牌か（三元牌＝白發中、場風、自風）
 function isYakuhai(seat, t) {
   if (t.suit !== "z") return false;
   if (t.rank >= 5) return true;              // 白發中
-  if (t.rank === 1) return true;             // 場風 東（東風戦）
+  if (t.rank === roundWindRank()) return true; // 場風
   return t.rank === ((seat - state.dealer + 4) % 4) + 1; // 自風
 }
 
@@ -618,7 +678,7 @@ function execCall(seat, type, _tiles, from, t) {
     // 嶺上牌（王牌の末尾から）を補充
     if (state.deadWall.length) state.hands[seat].push(state.deadWall.pop());
   } else if (type === "chi") {
-    const pat = chiPatterns(seat, t)[0];
+    const pat = (_tiles && _tiles.length === 2) ? _tiles : chiPatterns(seat, t)[0]; // 選んだ形 or 既定
     const used = [
       takeFromHand(seat, t.suit, pat[0], 1)[0],
       takeFromHand(seat, t.suit, pat[1], 1)[0],
@@ -656,23 +716,52 @@ function showCallBar(opts, from, t) {
   opts.forEach((o) => {
     const b = document.createElement("button");
     b.textContent = labels[o.type];
-    b.addEventListener("click", () => { state.phase = "play"; execCall(0, o.type, null, from, t); });
+    if (o.type === "chi") {
+      b.addEventListener("click", () => chooseChi(from, t)); // チーは形が複数あれば選ばせる
+    } else {
+      b.addEventListener("click", () => { state.phase = "play"; execCall(0, o.type, null, from, t); });
+    }
     bar.appendChild(b);
   });
+  bar.appendChild(makeSkipButton(from, t));
+  bar.style.display = "";
+  render();
+}
+
+function makeSkipButton(from, t) {
   const skip = document.createElement("button");
   skip.textContent = "スキップ";
   skip.className = "skip";
   skip.addEventListener("click", () => {
+    state.dimExcept = null;
     state.phase = "play";
     hideCallBar();
-    // 人間がスキップ → CPUの鳴き判定へ
     const cpu = decideCpuCall(from, t);
     if (cpu) { state.busy = true; render(); later(400, () => execCall(cpu.seat, cpu.type, cpu.tiles, from, t)); }
     else proceedAfter(from);
   });
-  bar.appendChild(skip);
+  return skip;
+}
+
+// チーの形が複数あるとき選ばせる（対象牌以外を暗くする）
+function chooseChi(from, t) {
+  const patterns = chiPatterns(0, t);
+  if (patterns.length <= 1) { state.phase = "play"; execCall(0, "chi", patterns[0], from, t); return; }
+  // 候補に使う牌だけ明るく、他は暗く
+  const keep = new Set([window.IJScore.tIdx(t)]);
+  patterns.forEach((p) => p.forEach((r) => keep.add(window.IJScore.tIdx({ suit: t.suit, rank: r }))));
+  state.dimExcept = [...keep];
+  const bar = document.getElementById("call-bar");
+  bar.innerHTML = "";
+  patterns.forEach((p) => {
+    const b = document.createElement("button");
+    [p[0], t.rank, p[1]].sort((a, b2) => a - b2).forEach((r) => b.appendChild(makeTileEl({ suit: t.suit, rank: r }, { size: "small" })));
+    b.addEventListener("click", () => { state.dimExcept = null; state.phase = "play"; execCall(0, "chi", p, from, t); });
+    bar.appendChild(b);
+  });
+  bar.appendChild(makeSkipButton(from, t));
   bar.style.display = "";
-  render();
+  render(); // 暗転を反映
 }
 
 function hideCallBar() {
@@ -770,6 +859,7 @@ function declareRiichi(seat) {
   state.ippatsu[seat] = true;
   state.scores[seat] -= 1000;
   state.riichiSticks += 1;
+  riichiFlashShow(); // リーチ演出
 }
 
 function declareTsumo(seat, drew, result) {
@@ -869,6 +959,19 @@ function showResult() {
   state.hands[winner].slice().sort((a, b) => tileOrder(a) - tileOrder(b)).forEach((t) => hb.appendChild(makeTileEl(t, { size: "small" })));
   if (winTile) { const w = makeTileEl(winTile, { size: "small" }); w.classList.add("win-tile"); hb.appendChild(w); }
 
+  // ドラ表示（裏ドラはリーチ和了時のみ）
+  const db = document.getElementById("result-dora");
+  db.innerHTML = "";
+  const doraRow = (label, inds) => {
+    const row = document.createElement("div"); row.className = "dora-row";
+    const lab = document.createElement("span"); lab.className = "dora-row-label"; lab.textContent = label;
+    row.appendChild(lab);
+    inds.forEach((t) => row.appendChild(makeTileEl(t, { size: "small" })));
+    db.appendChild(row);
+  };
+  doraRow("ドラ表示", state.doraIndicators);
+  if (state.riichi[winner]) doraRow("裏ドラ表示", state.uraIndicators);
+
   const yk = document.getElementById("result-yaku");
   yk.innerHTML = "";
   result.yaku.forEach((y) => {
@@ -886,7 +989,7 @@ function afterWinContinue() {
   document.getElementById("result-overlay").style.display = "none";
   const dealerWon = state.winResult.winner === state.dealer;
   if (dealerWon) { state.honba += 1; beginKyoku(); }          // 連荘
-  else if (state.round >= TOTAL_KYOKU) { endGame(); }
+  else if (state.round >= state.totalKyoku) { endGame(); }
   else { nextKyoku(); }
 }
 
@@ -908,7 +1011,7 @@ function ryuukyoku() {
   state.nextAction = dealerKeeps ? "redo" : "next";
   state.ryuukyokuTenpai = tenpaiSeats;
   render();
-  if (state.round >= TOTAL_KYOKU && !dealerKeeps) {
+  if (state.round >= state.totalKyoku && !dealerKeeps) {
     endGame();
   } else {
     document.getElementById("btn-next").style.display = "";
@@ -925,14 +1028,22 @@ function nextKyoku() {
 function endGame() {
   state.phase = "end";
   render();
-  document.getElementById("turn-label").textContent = "終局（東風戦終了）";
+  document.getElementById("turn-label").textContent =
+    "終局（" + (state.gameType === "hanchan" ? "半荘戦" : "東風戦") + "終了）";
 }
 
 // ===== 起動 =====
-document.getElementById("btn-new").addEventListener("click", newGame);
+document.getElementById("btn-new").addEventListener("click", showTitle);
+document.getElementById("btn-naki").addEventListener("click", () => {
+  if (!state) return;
+  state.nakiOn = !state.nakiOn;
+  document.getElementById("btn-naki").textContent = "鳴き: " + (state.nakiOn ? "ON" : "OFF");
+});
+document.getElementById("btn-title-tonpuu").addEventListener("click", () => startGame("tonpuu"));
+document.getElementById("btn-title-hanchan").addEventListener("click", () => startGame("hanchan"));
 document.getElementById("btn-next").addEventListener("click", () => {
   if (state.nextAction === "redo") redoKyoku(); // 連荘/途中流局 → 同じ局をやり直し
   else nextKyoku();                              // 親流れ → 次の局へ
 });
 document.getElementById("result-next").addEventListener("click", afterWinContinue);
-newGame();
+showTitle(); // 起動時はタイトル画面（東風/半荘を選ぶ）

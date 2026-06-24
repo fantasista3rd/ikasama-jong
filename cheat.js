@@ -100,7 +100,8 @@ const CHEATS = [
       // タンヤオ・両面待ちの聴牌（4s/7s待ち）
       state.hands[0] = [tt("m", 2), tt("m", 3), tt("m", 4), tt("m", 5), tt("m", 6), tt("m", 7), tt("p", 3), tt("p", 4), tt("p", 5), tt("s", 5), tt("s", 6), tt("s", 8), tt("s", 8)];
       state.hands[0].sort((a, b) => tileOrder(a) - tileOrder(b));
-      if (state.drawn) state.drawn = null; // ツモ牌は捨てさせない（手はもう完成寄り）
+      // ツモ牌は残す（これを切れば聴牌キープ＝そのままリーチ可能）。無ければ山から補充
+      if (!state.drawn) state.drawn = state.wall.length ? state.wall.pop() : tt("z", 1);
     },
   },
   {
@@ -166,8 +167,13 @@ function finishCheat(c, applyFn) {
     setTimeout(() => { if (state) abort("イカサマ発覚"); }, 950);
   } else {
     try { applyFn(); } catch (e) { console.error("cheat error", e); }
+    // 手牌が変わったので、ツモ/リーチ/カンの判定をやり直して再表示
+    if (state.phase === "play" && state.turn === 0 && state.drawn) {
+      state.pendingTsumo = evalWin(0, state.drawn, true, { haitei: state.wall.length === 0, rinshan: state.rinshan });
+    }
     cheatFlash(c.name + " 成功♡", true);
     render();
+    if (state.phase === "play" && state.turn === 0 && state.drawn && typeof showHumanTurnBar === "function") showHumanTurnBar();
   }
 }
 
@@ -220,7 +226,7 @@ function updateCheatUI() {
 }
 
 function openCheatMenu() {
-  if (!(state.phase === "play" && !state.busy)) return;
+  if (!state || !(state.phase === "play" && !state.busy)) return;
   const list = document.getElementById("cheat-list");
   list.innerHTML = "";
   document.getElementById("cheat-meter-info").textContent = "ゲージ " + Math.round(state.meter || 0) + " ／ 警戒度 " + Math.round((state.heat || 0) * 100) + "%";
