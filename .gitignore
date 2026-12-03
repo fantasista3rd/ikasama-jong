@@ -4,3 +4,9 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Dependencies
+node_modules/
+
+# Build artifacts (but keep the bundle for deployment)
+# vercel-analytics.bundle.js is committed for static deployment

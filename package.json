@@ -1,0 +1,21 @@
+{
+  "name": "ikasama-jong",
+  "version": "1.0.0",
+  "description": "イカサマができる麻雀ゲーム - Browser-based Mahjong game with cheating mechanics",
+  "type": "module",
+  "scripts": {
+    "dev": "npx serve .",
+    "build": "npx esbuild vercel-analytics.js --bundle --format=esm --outfile=vercel-analytics.bundle.js",
+    "lint": "echo 'No linter configured'"
+  },
+  "keywords": [
+    "mahjong",
+    "game",
+    "browser-game"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
